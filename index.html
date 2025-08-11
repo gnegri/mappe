@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rotte Costa Smeralda</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#ffffff">
+  <style>
+    html, body { height: 100%; margin: 0; }
+    #map { width: 100%; height: 100%; }
+    .install-banner { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+      background: rgba(255,255,255,0.95); border: 1px solid #ddd; border-radius: 10px; padding: 10px 14px; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    .install-banner button { margin-left: 8px; }
+  </style>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="install-banner" id="installBanner" style="display:none;">
+    Aggiungi alla schermata Home per usarla offline
+    <button id="installBtn">Installa</button>
+  </div>
+<script>
+// --- PWA setup ---
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const banner = document.getElementById('installBanner');
+  banner.style.display = 'block';
+  document.getElementById('installBtn').onclick = async () => {
+    banner.style.display = 'none';
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+  };
+});
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js');
+  });
+}
+
+// --- Map setup ---
+var cala_di_volpe = [41.0928, 9.5433];
+var map = L.map('map').setView(cala_di_volpe, 12);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors' }).addTo(map);
+
+// util
+function haversine(lat1, lon1, lat2, lon2) {
+  var R = 3440.065; // MN
+  var toRad = Math.PI / 180;
+  var dLat = (lat2 - lat1) * toRad;
+  var dLon = (lon2 - lon1) * toRad;
+  var a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+          Math.cos(lat1*toRad) * Math.cos(lat2*toRad) *
+          Math.sin(dLon/2) * Math.sin(dLon/2);
+  var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
+}
+
+var speed_knots = 25;
+var nm_per_min = speed_knots / 60;
+
+var destinations = {
+  "Cala Coticcio (Caprera)": [41.2182, 9.4729],
+  "Cala Napoletana (Caprera)": [41.2328, 9.4387],
+  "Spiaggia di Mortorio": [41.0693, 9.5893],
+  "Laguna Soffi / Mortoriotto": [41.0577, 9.5639]
+};
+
+var extras = {
+  "Cala Petra Ruja": [41.0836, 9.5430],
+  "Spiaggia del Principe": [41.0906, 9.5264],
+  "Capriccioli Est": [41.0852, 9.5279]
+};
+
+function addRoute(name, coords, color) {
+  var dist = haversine(cala_di_volpe[0], cala_di_volpe[1], coords[0], coords[1]);
+  var time = dist / nm_per_min;
+  var marker = L.circleMarker(coords, { radius: 6 }).addTo(map);
+  marker.bindPopup(name + "<br>Distanza: " + dist.toFixed(1) + " MN<br>Tempo: " + Math.round(time) + " min a 25 kn");
+  L.polyline([cala_di_volpe, coords], { color: color, weight: 3, opacity: 0.8 }).addTo(map);
+}
+
+Object.keys(destinations).forEach(n => addRoute(n, destinations[n], 'blue'));
+Object.keys(extras).forEach(n => addRoute(n, extras[n], 'green'));
+L.marker(cala_di_volpe).addTo(map).bindPopup("Porto Cala di Volpe");
+</script>
+</body>
+</html>
